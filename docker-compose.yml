@@ -1,0 +1,87 @@
+# Local/dev stack. Vault runs in DEV mode here (in-memory, auto-unsealed): never do this in production.
+services:
+  postgres:  # Persistent store
+    image: postgres:16-alpine  # Pinned major version
+    environment:
+      POSTGRES_USER: chirp_owner  # Owner role (migrations)
+      POSTGRES_PASSWORD: ${DEV_OWNER_PASSWORD:?set DEV_OWNER_PASSWORD in .env}  # Must match the value seeded into Vault
+      POSTGRES_DB: chirp  # Database name
+    volumes:
+      - pgdata:/var/lib/postgresql/data  # Named volume keeps data across restarts
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U chirp_owner -d chirp"]  # Ready when accepting connections
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    ports: ["5432:5432"]  # Exposed for local tooling
+
+  redis:  # Cache + RedisBloom
+    image: redis/redis-stack-server:7.4.0-v1  # Includes the RedisBloom module
+    environment:
+      REDIS_ARGS: "--appendonly yes --appendfsync always"  # AOF with fsync on every write so the bloom filter survives crashes
+    volumes:
+      - redisdata:/data  # Persist the AOF
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]  # Liveness of Redis itself
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    ports: ["6379:6379"]  # Exposed for local tooling
+
+  vault:  # Secret store (DEV MODE)
+    image: hashicorp/vault:1.17  # Pinned version
+    cap_add: ["IPC_LOCK"]  # Lets Vault lock memory
+    environment:
+      VAULT_DEV_ROOT_TOKEN_ID: ${VAULT_DEV_ROOT_TOKEN:-dev-root-token}  # Dev root token
+      VAULT_DEV_LISTEN_ADDRESS: 0.0.0.0:8200  # Reachable from other containers
+    ports: ["8200:8200"]  # Exposed for the CLI/UI
+
+  vault-init:  # One-shot job that seeds Vault
+    image: hashicorp/vault:1.17  # Same image provides the CLI
+    depends_on: [vault]  # Needs a running server
+    environment:
+      VAULT_ADDR: http://vault:8200  # Server address
+      VAULT_TOKEN: ${VAULT_DEV_ROOT_TOKEN:-dev-root-token}  # Auth for seeding
+      DEV_OWNER_PASSWORD: ${DEV_OWNER_PASSWORD}  # Passed through for the script below
+      DEV_END_USER_PASSWORD: ${DEV_END_USER_PASSWORD:?set DEV_END_USER_PASSWORD in .env}  # Restricted role password
+      DEV_ADMIN_PASSWORD: ${DEV_ADMIN_PASSWORD:?set DEV_ADMIN_PASSWORD in .env}  # Admin role password
+    entrypoint: ["/bin/sh", "-c"]  # Run the script below
+    command:
+      - |
+        until vault status >/dev/null 2>&1; do sleep 1; done
+        vault kv put -mount=secret chirp/db chirp_owner="$$DEV_OWNER_PASSWORD" app_end_user="$$DEV_END_USER_PASSWORD" app_admin="$$DEV_ADMIN_PASSWORD"
+        vault kv put -mount=secret chirp/app jwt_secret="$$(head -c 48 /dev/urandom | base64)"
+    restart: "no"  # Runs once per `up`
+
+  migrate:  # One-shot job that applies Alembic migrations
+    build: .  # Same image as the API
+    command: ["alembic", "upgrade", "head"]  # Apply all migrations
+    env_file: [.db_env, .api_env, .cache_env, .env]  # Distinct config files
+    environment:
+      DB_HOST: postgres  # Service names inside the compose network
+      API_VAULT_ADDR: http://vault:8200  # Vault address
+    depends_on:
+      postgres: {condition: service_healthy}  # DB must accept connections
+      vault-init: {condition: service_completed_successfully}  # Secrets must exist
+    restart: "no"  # Run once
+
+  api:  # The FastAPI service
+    build: .  # Build from the Dockerfile
+    env_file: [.db_env, .api_env, .cache_env, .env]  # Distinct config files
+    environment:
+      DB_HOST: postgres  # Service names inside the compose network
+      CACHE_REDIS_URL: redis://redis:6379/0  # Redis address
+      API_VAULT_ADDR: http://vault:8200  # Vault address
+    depends_on:
+      migrate: {condition: service_completed_successfully}  # Schema must be current
+      redis: {condition: service_healthy}  # Cache must be up
+    ports: ["8000:8000"]  # Public port
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://localhost:8000/health')"]  # Liveness probe
+      interval: 10s
+      timeout: 3s
+      retries: 5
+
+volumes:
+  pgdata:  # Postgres data
+  redisdata:  # Redis AOF

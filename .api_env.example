@@ -1,0 +1,25 @@
+# API settings (copy to .api_env)
+API_ENVIRONMENT=development
+API_LOG_LEVEL=INFO
+API_JWT_ALGORITHM=HS256
+API_ACCESS_TOKEN_MINUTES=30
+API_COOKIE_NAME=access_token
+# Set true behind HTTPS (required in production)
+API_COOKIE_SECURE=false
+API_COOKIE_SAMESITE=strict
+# Feed behaviour
+API_POPULAR_FRIEND_THRESHOLD=125000
+API_FEED_MAX_ITEMS=250
+API_FEED_WINDOW_HOURS=48
+API_FANOUT_BATCH_SIZE=1000
+# Engagement weights, in priority order: friends > correlated > nearby > wide
+API_WEIGHT_FRIENDS=0.5
+API_WEIGHT_CORRELATED=0.3
+API_WEIGHT_NEARBY=0.15
+API_WEIGHT_WIDE=0.05
+API_RESCORE_INTERVAL_SECONDS=5
+# Vault connection. DEV ONLY token; use AppRole (role_id/secret_id) in production.
+API_VAULT_ADDR=http://localhost:8200
+API_VAULT_TOKEN=dev-root-token
+API_VAULT_MOUNT=secret
+API_VAULT_APP_SECRET_PATH=chirp/app

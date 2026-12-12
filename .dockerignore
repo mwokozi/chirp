@@ -1,0 +1,7 @@
+# Keep secrets and VCS data out of the image build context
+.git
+.db_env
+.api_env
+.cache_env
+.env
+__pycache__

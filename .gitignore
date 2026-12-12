@@ -1,0 +1,10 @@
+# Environment files hold configuration and must never be committed
+.db_env
+.api_env
+.cache_env
+.env
+# Python build artefacts
+__pycache__/
+*.pyc
+.venv/
+.pytest_cache/

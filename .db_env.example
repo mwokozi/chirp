@@ -1,0 +1,22 @@
+# Database settings (copy to .db_env). Passwords are NOT stored here; they live in Vault.
+DB_DRIVERNAME=postgresql+asyncpg
+DB_HOST=localhost
+DB_PORT=5432
+DB_NAME=chirp
+# Least-privilege runtime role used by the API
+DB_USERNAME=app_end_user
+# Elevated role used only by /admin routes
+DB_ADMIN_USERNAME=app_admin
+# Owner role used only by Alembic migrations
+DB_MIGRATION_USERNAME=chirp_owner
+# Pool tuning for the runtime engine
+DB_POOL_SIZE=10
+DB_MAX_OVERFLOW=20
+DB_POOL_RECYCLE=1800
+DB_POOL_TIMEOUT=30
+# Pool tuning for the small admin engine
+DB_ADMIN_POOL_SIZE=2
+DB_ADMIN_MAX_OVERFLOW=2
+DB_ECHO=false
+# Vault KV path that holds one password per role name
+DB_VAULT_SECRET_PATH=chirp/db

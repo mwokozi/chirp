@@ -1,0 +1,23 @@
+# Web framework and ASGI server
+fastapi>=0.115,<1.0
+uvicorn[standard]>=0.30
+# Required by FastAPI to parse the OAuth2 form posted to /token
+python-multipart>=0.0.9
+# ORM layer (SQLModel sits on SQLAlchemy 2.x) and the async Postgres driver
+sqlmodel>=0.0.22
+sqlalchemy[asyncio]>=2.0.30
+asyncpg>=0.29
+# Schema migrations
+alembic>=1.13
+# Typed settings loaded from env files
+pydantic-settings>=2.4
+# Argon2 password hashing
+pwdlib[argon2]>=0.2.1
+# JWT encode/decode
+pyjwt>=2.9
+# Redis client (includes the asyncio API)
+redis>=5.0
+# HashiCorp Vault client
+hvac>=2.3
+# UUIDv7 generation
+uuid-utils>=0.9
